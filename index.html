@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drag & Drop Thumbnail Editor Pro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Bangers&family=Galada&family=Hind+Siliguri:wght@400;600;700&family=Noto+Sans+Bengali:wght@400;700;900&family=Oswald:wght@700&family=Russo+One&family=Teko:wght@700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        body {
+            font-family: 'Hind Siliguri', sans-serif;
+            background: #0f172a;
+            color: #fff;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        h1 { color: #ff5252; margin-bottom: 20px; text-align: center; font-size: 24px; }
+        .main-container {
+            display: flex;
+            gap: 30px;
+            width: 100%;
+            max-width: 1400px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .controls-panel {
+            background: #1e293b;
+            padding: 20px;
+            border-radius: 12px;
+            width: 340px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            max-height: 95vh;
+            overflow-y: auto;
+        }
+        .control-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: 600; font-size: 13px; color: #94a3b8; }
+        input[type="text"], select {
+            width: 100%; padding: 10px; border: none; border-radius: 6px;
+            background: #0f172a; color: #fff; font-family: inherit; box-sizing: border-box;
+        }
+        input[type="color"] { width: 100%; height: 40px; padding: 2px; cursor: pointer; border: none; border-radius: 6px; background: #0f172a; }
+        input[type="range"] { width: 100%; cursor: pointer; }
+        .btn {
+            width: 100%; padding: 12px; border: none; border-radius: 8px;
+            font-weight: 700; cursor: pointer; font-family: inherit; font-size: 15px;
+            transition: 0.3s; display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .btn-add { background: #3b82f6; color: white; margin-bottom: 10px; }
+        .btn-add:hover { background: #2563eb; }
+        .btn-delete { background: transparent; border: 1px solid #ff5252; color: #ff5252; margin-bottom: 20px; }
+        .btn-delete:hover { background: #ff5252; color: white; }
+        .btn-upload { background: #10b981; color: white; margin-bottom: 20px; }
+        .btn-upload:hover { background: #059669; }
+        .btn-download { background: #ff5252; color: white; margin-top: 20px; font-size: 17px; }
+        .btn-download:hover { background: #ff1744; }
+        
+        .section-divider { border-top: 1px solid #334155; margin: 20px 0; }
+        .section-title { font-size: 15px; color: #38bdf8; margin-bottom: 10px; font-weight: 700; }
+        .warn-msg { background: rgba(255, 82, 82, 0.1); border: 1px solid #ff5252; color: #ff5252; padding: 10px; border-radius: 6px; font-size: 12px; margin-bottom: 15px; text-align: center; }
+
+        /* Preview Area */
+        .preview-panel { flex: 1; min-width: 300px; max-width: 800px; }
+        .thumbnail-wrapper {
+            width: 100%; aspect-ratio: 16/9; position: relative;
+            background: #000; overflow: hidden; border-radius: 12px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.5);
+        }
+        .bg-image { width: 100%; height: 100%; object-fit: cover; position: absolute; top: 0; left: 0; }
+        .overlay-gradient {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(to top, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.2) 50%, rgba(0,0,0,0.3) 100%);
+            pointer-events: none; 
+        }
+
+        /* Draggable Text Styles - FIXED */
+        .draggable-text {
+            position: absolute;
+            cursor: move;
+            user-select: none;
+            padding: 5px 10px; 
+            border: 2px solid transparent; 
+            border-radius: 0px;
+            background-color: transparent;
+            width: max-content; /* Fits background tightly */
+            max-width: 80%; /* Text won't go outside the screen */
+            white-space: normal; /* Text will wrap to next line if long */
+            word-wrap: break-word;
+            transition: border-color 0.2s;
+            /* Stronger Default Shadow for Readability */
+            text-shadow: 3px 3px 6px rgba(0,0,0,1), 0 0 10px rgba(0,0,0,0.8); 
+        }
+        .draggable-text:hover { outline: 2px dashed rgba(255,255,255,0.5); outline-offset: 2px; }
+        .draggable-text.active { outline: 2px dashed #3b82f8; outline-offset: 2px; }
+        
+        .helper-text { color: #64748b; font-size: 12px; text-align: center; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+    <h1><i class="fas fa-magic"></i> Drag & Drop Thumbnail Editor Pro</h1>
+
+    <div class="main-container">
+        <!-- Controls Panel -->
+        <div class="controls-panel">
+            <div class="warn-msg">
+                <i class="fas fa-exclamation-circle"></i> ডাউনলোড করতে হলে অবশ্যই আপনার ডিভাইস থেকে ছবি আপলোড করুন!
+            </div>
+
+            <button class="btn btn-upload" onclick="document.getElementById('bgUpload').click()">
+                <i class="fas fa-image"></i> ব্যাকগ্রাউন্ড ছবি আপলোড
+            </button>
+            <input type="file" id="bgUpload" accept="image/*" style="display: none;" onchange="changeBg(event)">
+
+            <button class="btn btn-add" onclick="addNewText()">
+                <i class="fas fa-plus"></i> নতুন লেখা যোগ করুন
+            </button>
+            <button class="btn btn-delete" onclick="deleteSelected()">
+                <i class="fas fa-trash"></i> সিলেক্টেড লেখা মুছুন
+            </button>
+
+            <div id="editorControls" style="display: none;">
+                <div class="section-title"><i class="fas fa-font"></i> টেক্সট সেটিংস</div>
+                <div class="control-group">
+                    <label>লেখা পরিবর্তন করুন</label>
+                    <input type="text" id="textInput" oninput="updateSelectedText()" placeholder="এখানে লিখুন...">
+                </div>
+                <div class="control-group">
+                    <label>ফন্ট স্টাইল</label>
+                    <select id="fontSelect" onchange="updateSelectedText()">
+                        <option value="'Hind Siliguri', sans-serif">বাংলা স্ট্যান্ডার্ড</option>
+                        <option value="'Noto Sans Bengali', sans-serif">বাংলা মোটা (Noto)</option>
+                        <option value="'Galada', cursive">বাংলা আর্টিস্টিক</option>
+                        <option value="'Anton', sans-serif">ইংরেজি হেভি (Anton)</option>
+                        <option value="'Oswald', sans-serif">ইংরেজি শার্প (Oswald)</option>
+                        <option value="'Bangers', cursive">ইংরেজি কমিক (Bangers)</option>
+                        <option value="'Russo One', sans-serif">ইংরেজি সিনেমা (Russo)</option>
+                        <option value="'Teko', sans-serif">ইংরেজি গেমিং (Teko)</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <label>ফন্ট সাইজ: <span id="sizeValue">40</span>px</label>
+                    <input type="range" id="fontSize" min="10" max="150" value="40" oninput="updateSelectedText()">
+                </div>
+                <div class="control-group" style="display: flex; gap: 10px;">
+                    <div style="flex:1">
+                        <label>লেখার রঙ</label>
+                        <input type="color" id="textColor" value="#ffffff" onchange="updateSelectedText()">
+                    </div>
+                    <div style="flex:1">
+                        <label>আউটলাইন রঙ</label>
+                        <input type="color" id="strokeColor" value="#000000" onchange="updateSelectedText()">
+                    </div>
+                </div>
+                <div class="control-group">
+                    <label>আউটলাইন সাইজ: <span id="strokeValue">2</span>px</label>
+                    <input type="range" id="strokeSize" min="0" max="10" value="2" oninput="updateSelectedText()">
+                </div>
+
+                <!-- Background Settings -->
+                <div class="section-divider"></div>
+                <div class="section-title"><i class="fas fa-fill-drip"></i> ব্যাকগ্রাউন্ড সেটিংস</div>
+                
+                <div class="control-group" style="display: flex; gap: 10px;">
+                    <div style="flex:1">
+                        <label>ব্যাকগ্রাউন্ড রঙ</label>
+                        <input type="color" id="textBgColor" value="#ff0000" onchange="updateSelectedText()">
+                    </div>
+                    <div style="flex:1">
+                        <label>বর্ডার রঙ</label>
+                        <input type="color" id="textBorderColor" value="#000000" onchange="updateSelectedText()">
+                    </div>
+                </div>
+
+                <!-- NEW: Background Opacity -->
+                <div class="control-group">
+                    <label>ব্যাকগ্রাউন্ড স্বচ্ছতা (Opacity): <span id="bgOpacityValue">100</span>%</label>
+                    <input type="range" id="textBgOpacity" min="0" max="100" value="100" oninput="updateSelectedText()">
+                </div>
+
+                <div class="control-group">
+                    <label>বর্ডার সাইজ: <span id="borderSizeValue">0</span>px</label>
+                    <input type="range" id="textBorderSize" min="0" max="15" value="0" oninput="updateSelectedText()">
+                </div>
+                <div class="control-group">
+                    <label>বর্ডার গোলাকার (Radius): <span id="radiusValue">0</span>px</label>
+                    <input type="range" id="textBorderRadius" min="0" max="30" value="0" oninput="updateSelectedText()">
+                </div>
+                <div class="control-group">
+                    <label>ভেতরের ফাঁকা জায়গা (Padding): <span id="paddingValue">5</span>px</label>
+                    <input type="range" id="textPadding" min="0" max="40" value="5" oninput="updateSelectedText()">
+                </div>
+
+            </div>
+
+            <button class="btn btn-download" onclick="downloadThumbnail()">
+                <i class="fas fa-download"></i> থাম্বনেইল ডাউনলোড
+            </button>
+        </div>
+
+        <!-- Preview Panel -->
+        <div class="preview-panel">
+            <div class="thumbnail-wrapper" id="thumbnailArea">
+                <!-- Default placeholder image -->
+                <img src="https://z-cdn-media.chatglm.cn/files/69cc8ec1-d1f1-4c53-b7c0-fd6a8ff4870a.png?auth_key=1880920453-57420bc437e748998ff71f438ca6a1b4-0-e7eab85756b332adc7e77036155d6a24" class="bg-image" id="bgImage">
+                <div class="overlay-gradient"></div>
+            </div>
+            <p class="helper-text"><i class="fas fa-info-circle"></i> লেখার উপর ক্লিক করে টেনে আপনার ইচ্ছামতো জায়গায় বসান। বাম পাশ থেকে স্টাইল ও ব্যাকগ্রাউন্ড পরিবর্তন করুন।</p>
+        </div>
+    </div>
+
+    <script>
+        let activeElement = null;
+        let isDragging = false;
+        let offsetX, offsetY;
+        const thumbnailArea = document.getElementById('thumbnailArea');
+
+        // Add New Text Box
+        function addNewText() {
+            const textDiv = document.createElement('div');
+            textDiv.className = 'draggable-text';
+            textDiv.innerText = 'নতুন লেখা';
+            textDiv.style.left = '30%';
+            textDiv.style.top = '40%';
+            textDiv.style.fontSize = '40px';
+            textDiv.style.fontFamily = "'Hind Siliguri', sans-serif";
+            textDiv.style.color = '#ffffff';
+            textDiv.style.webkitTextStroke = '2px #000000';
+            textDiv.style.backgroundColor = 'rgba(255, 0, 0, 1)'; // Default solid red bg
+            
+            thumbnailArea.appendChild(textDiv);
+            selectElement(textDiv);
+        }
+
+        // Select Element and Load Properties to Editor
+        function selectElement(el) {
+            if (activeElement) activeElement.classList.remove('active');
+            activeElement = el;
+            activeElement.classList.add('active');
+            document.getElementById('editorControls').style.display = 'block';
+
+            // Load Text Properties
+            document.getElementById('textInput').value = el.innerText;
+            document.getElementById('fontSize').value = parseInt(el.style.fontSize);
+            document.getElementById('sizeValue').innerText = parseInt(el.style.fontSize);
+            document.getElementById('textColor').value = rgbToHex(el.style.color);
+            
+            // Extract Stroke
+            const strokeParts = el.style.webkitTextStroke.match(/(\d+)px\s*(rgb\(.+\)|#\w+)/);
+            if (strokeParts) {
+                document.getElementById('strokeSize').value = strokeParts[1];
+                document.getElementById('strokeValue').innerText = strokeParts[1];
+                document.getElementById('strokeColor').value = rgbToHex(strokeParts[2]);
+            } else {
+                document.getElementById('strokeSize').value = 0;
+                document.getElementById('strokeValue').innerText = 0;
+            }
+
+            // Match font family in dropdown
+            const fontSelect = document.getElementById('fontSelect');
+            for(let i=0; i<fontSelect.options.length; i++) {
+                if(fontSelect.options[i].value === el.style.fontFamily) {
+                    fontSelect.selectedIndex = i; break;
+                }
+            }
+
+            // Load Background Properties
+            const bgRgb = getRgbFromString(el.style.backgroundColor);
+            document.getElementById('textBgColor').value = rgbToHex(el.style.backgroundColor);
+            document.getElementById('textBgOpacity').value = Math.round(bgRgb.a * 100);
+            document.getElementById('bgOpacityValue').innerText = Math.round(bgRgb.a * 100);
+            
+            const borderParts = el.style.border.match(/(\d+)px\s*solid\s*(rgb\(.+\)|#\w+)/);
+            if (borderParts) {
+                document.getElementById('textBorderSize').value = borderParts[1];
+                document.getElementById('borderSizeValue').innerText = borderParts[1];
+                document.getElementById('textBorderColor').value = rgbToHex(borderParts[2]);
+            } else {
+                document.getElementById('textBorderSize').value = 0;
+                document.getElementById('borderSizeValue').innerText = 0;
+                document.getElementById('textBorderColor').value = '#000000';
+            }
+
+            document.getElementById('textBorderRadius').value = parseInt(el.style.borderRadius || '0');
+            document.getElementById('radiusValue').innerText = parseInt(el.style.borderRadius || '0');
+            
+            document.getElementById('textPadding').value = parseInt(el.style.padding || '0');
+            document.getElementById('paddingValue').innerText = parseInt(el.style.padding || '0');
+        }
+
+        // Deselect when clicking outside text
+        thumbnailArea.addEventListener('mousedown', function(e) {
+            if(e.target === thumbnailArea || e.target.classList.contains('bg-image') || e.target.classList.contains('overlay-gradient')) {
+                if(activeElement) {
+                    activeElement.classList.remove('active');
+                    activeElement = null;
+                    document.getElementById('editorControls').style.display = 'none';
+                }
+            }
+        });
+
+        // Update Selected Text Properties
+        function updateSelectedText() {
+            if(!activeElement) return;
+
+            activeElement.innerText = document.getElementById('textInput').value;
+            activeElement.style.fontFamily = document.getElementById('fontSelect').value;
+            activeElement.style.fontSize = document.getElementById('fontSize').value + 'px';
+            activeElement.style.color = document.getElementById('textColor').value;
+            
+            const strokeSize = document.getElementById('strokeSize').value;
+            const strokeColor = document.getElementById('strokeColor').value;
+            activeElement.style.webkitTextStroke = `${strokeSize}px ${strokeColor}`;
+
+            document.getElementById('sizeValue').innerText = document.getElementById('fontSize').value;
+            document.getElementById('strokeValue').innerText = strokeSize;
+
+            // Update Background Styles with Opacity
+            const bgColorHex = document.getElementById('textBgColor').value;
+            const bgOpacity = document.getElementById('textBgOpacity').value;
+            const bgRgb = hexToRgb(bgColorHex);
+            activeElement.style.backgroundColor = `rgba(${bgRgb.r}, ${bgRgb.g}, ${bgRgb.b}, ${bgOpacity / 100})`;
+            
+            const borderSize = document.getElementById('textBorderSize').value;
+            const borderColor = document.getElementById('textBorderColor').value;
+            activeElement.style.border = `${borderSize}px solid ${borderColor}`;
+            
+            activeElement.style.borderRadius = document.getElementById('textBorderRadius').value + 'px';
+            activeElement.style.padding = document.getElementById('textPadding').value + 'px';
+
+            document.getElementById('borderSizeValue').innerText = borderSize;
+            document.getElementById('radiusValue').innerText = document.getElementById('textBorderRadius').value;
+            document.getElementById('paddingValue').innerText = document.getElementById('textPadding').value;
+            document.getElementById('bgOpacityValue').innerText = bgOpacity;
+        }
+
+        // Delete Selected Text
+        function deleteSelected() {
+            if(!activeElement) return;
+            activeElement.remove();
+            activeElement = null;
+            document.getElementById('editorControls').style.display = 'none';
+        }
+
+        // --- DRAGGING LOGIC ---
+        function startDrag(e) {
+            if (!e.target.classList.contains('draggable-text')) return;
+            isDragging = true;
+            selectElement(e.target);
+            
+            const rect = activeElement.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            
+            offsetX = clientX - rect.left;
+            offsetY = clientY - rect.top;
+            e.preventDefault();
+        }
+
+        function drag(e) {
+            if (!isDragging || !activeElement) return;
+            const containerRect = thumbnailArea.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            
+            let newX = clientX - containerRect.left - offsetX;
+            let newY = clientY - containerRect.top - offsetY;
+            
+            if(newX < 0) newX = 0;
+            if(newY < 0) newY = 0;
+            
+            activeElement.style.left = newX + 'px';
+            activeElement.style.top = newY + 'px';
+            e.preventDefault();
+        }
+
+        function endDrag() { isDragging = false; }
+
+        // Mouse Events
+        thumbnailArea.addEventListener('mousedown', startDrag);
+        window.addEventListener('mousemove', drag);
+        window.addEventListener('mouseup', endDrag);
+
+        // Touch Events
+        thumbnailArea.addEventListener('touchstart', startDrag, {passive: false});
+        window.addEventListener('touchmove', drag, {passive: false});
+        window.addEventListener('touchend', endDrag);
+
+        // Change Background
+        function changeBg(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('bgImage').src = e.target.result;
+                }
+                reader.readAsDataURL(file);
+            }
+        }
+
+        // Download Thumbnail - FIXED ERROR HANDLING
+        function downloadThumbnail() {
+            const tempActive = activeElement;
+            if(tempActive) tempActive.classList.remove('active'); 
+
+            html2canvas(thumbnailArea, {
+                scale: 2, 
+                useCORS: true,
+                allowTaint: true, 
+                backgroundColor: null
+            }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = 'YouTube_Thumbnail.png';
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                if(tempActive) tempActive.classList.add('active');
+            }).catch(err => {
+                alert('ডাউনলোড ব্যর্থ হয়েছে! অনুগ্রহ করে আপনার ডিভাইস থেকে ব্যাকগ্রাউন্ড ছবি আপলোড করে আবার চেষ্টা করুন।');
+                if(tempActive) tempActive.classList.add('active');
+            });
+        }
+
+        // Helper Functions for Color Conversion
+        function hexToRgb(hex) {
+            const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+            return result ? {
+                r: parseInt(result[1], 16),
+                g: parseInt(result[2], 16),
+                b: parseInt(result[3], 16)
+            } : null;
+        }
+
+        function getRgbFromString(rgb) {
+            if(!rgb || rgb.startsWith('rgba(0, 0, 0, 0)')) return {r:0, g:0, b:0, a:0};
+            const match = rgb.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/);
+            if(match) return { r: parseInt(match[1]), g: parseInt(match[2]), b: parseInt(match[3]), a: match[4] ? parseFloat(match[4]) : 1 };
+            return {r:0, g:0, b:0, a:1};
+        }
+
+        function rgbToHex(rgb) {
+            if(!rgb || rgb.startsWith('rgba(0, 0, 0, 0)')) return '#000000';
+            if(rgb.startsWith('#')) return rgb;
+            let parts = rgb.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/);
+            if(!parts) return '#000000';
+            function hex(x) { return ("0" + parseInt(x).toString(16)).slice(-2); }
+            return "#" + hex(parts[1]) + hex(parts[2]) + hex(parts[3]);
+        }
+    </script>
+</body>
+</html>
